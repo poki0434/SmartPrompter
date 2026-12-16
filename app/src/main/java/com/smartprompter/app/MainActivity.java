@@ -868,14 +868,26 @@ public class MainActivity extends AppCompatActivity {
 
             @Override
             public void onSkipToNext() {
-                PrompterLogger.logEvent(MainActivity.this, "MediaSession.onSkipToNext() active=" + isPrompterActive);
-                runOnUiThread(() -> adjustSpeed(SPEED_STEP, "耳机切歌(下一首)"));
+                PrompterLogger.logEvent(MainActivity.this, "MediaSession.onSkipToNext() active=" + isPrompterActive + " -> 往回滚动半屏");
+                runOnUiThread(() -> {
+                    if (isPrompterActive) {
+                        scrollBackHalfScreen("耳机双击");
+                    } else {
+                        tvRemoteSignalBadge.setText("🟢 收到耳机双击/下一首指令 (开启提词后往回滚半屏)");
+                    }
+                });
             }
 
             @Override
             public void onSkipToPrevious() {
-                PrompterLogger.logEvent(MainActivity.this, "MediaSession.onSkipToPrevious() active=" + isPrompterActive);
-                runOnUiThread(() -> adjustSpeed(-SPEED_STEP, "耳机切歌(上一首)"));
+                PrompterLogger.logEvent(MainActivity.this, "MediaSession.onSkipToPrevious() active=" + isPrompterActive + " -> 往回滚动半屏");
+                runOnUiThread(() -> {
+                    if (isPrompterActive) {
+                        scrollBackHalfScreen("耳机双击");
+                    } else {
+                        tvRemoteSignalBadge.setText("🟢 收到耳机双击/上一首指令 (开启提词后往回滚半屏)");
+                    }
+                });
             }
 
             @Override
@@ -926,10 +938,11 @@ public class MainActivity extends AppCompatActivity {
     private void handleEarbudPlayPauseTap(String src) {
         if (isDebounced()) return;
         long now = System.currentTimeMillis();
-        if (pendingEarbudClickTime != 0 && (now - pendingEarbudClickTime) <= 420) {
+        long dt = pendingEarbudClickTime != 0 ? (now - pendingEarbudClickTime) : -1;
+        if (pendingEarbudClickTime != 0 && dt <= 680) {
             hudHandler.removeCallbacks(pendingEarbudSingleClickRunnable);
             pendingEarbudClickTime = 0;
-            PrompterLogger.logEvent(this, "检测到蓝牙耳机双击 (" + src + ") -> 往回滚动半屏");
+            PrompterLogger.logEvent(this, "检测到蓝牙耳机双击 (" + src + ", dt=" + dt + "ms) -> 往回滚动半屏");
             if (isPrompterActive) {
                 scrollBackHalfScreen("TWS耳机双击");
             } else {
@@ -938,7 +951,7 @@ public class MainActivity extends AppCompatActivity {
         } else {
             pendingEarbudClickTime = now;
             hudHandler.removeCallbacks(pendingEarbudSingleClickRunnable);
-            hudHandler.postDelayed(pendingEarbudSingleClickRunnable, 360);
+            hudHandler.postDelayed(pendingEarbudSingleClickRunnable, 600);
         }
     }
 
