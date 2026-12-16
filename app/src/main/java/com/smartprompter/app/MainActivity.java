@@ -23,6 +23,7 @@ import android.provider.Settings;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.support.v4.media.session.MediaSessionCompat;
 import androidx.media.session.MediaButtonReceiver;
 import android.support.v4.media.session.PlaybackStateCompat;
@@ -86,6 +87,8 @@ public class MainActivity extends AppCompatActivity {
     private static final String KEY_FOCUS_LINE = "key_focus_line";
     private static final String KEY_ALIGN_LEFT = "key_align_left";
     private static final String KEY_VOICE_FOLLOW = "key_voice_follow";
+    private static final String KEY_COUNTDOWN = "key_countdown";
+    private static final String KEY_BT_MIC = "key_bt_mic";
 
     private static final int SPEED_STEP = 10;
 
@@ -138,6 +141,8 @@ public class MainActivity extends AppCompatActivity {
     private CheckBox cbFocusLine;
     private CheckBox cbVoiceFollow;
     private CheckBox cbBtMic;
+    private EditorVerticalScrubberView editorVerticalScrubber;
+    private boolean isDraggingEditorSeek = false;
     private TextView tvRemoteSignalBadge;
 
     // 三级：提词控件
@@ -204,6 +209,26 @@ public class MainActivity extends AppCompatActivity {
     private int savedOriginalVolume = -1;
     private float savedOriginalBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
     private long lastMediaKeyTime = 0;
+    private long lastMediaSessionReclaimMs = 0;
+    private final Runnable settlePausedStateRunnable = () -> {
+        if (isPrompterActive && !isPlaying && mediaSession != null && mediaSession.isActive()) {
+            updatePlaybackState(PlaybackStateCompat.STATE_PAUSED);
+        }
+    };
+    private final Runnable delayedReclaimRunnable = () -> {
+        if (isPrompterActive && hasWindowFocus()) {
+            reclaimMediaSession("延迟兜底重夺", true);
+        }
+    };
+    private long pendingEarbudClickTime = 0;
+    private final Runnable pendingEarbudSingleClickRunnable = () -> {
+        pendingEarbudClickTime = 0;
+        if (isPrompterActive) {
+            togglePrompterPlayPause("TWS耳机");
+        } else {
+            tvRemoteSignalBadge.setText("🟢 收到耳机播放/暂停指令 (开启提词后生效)");
+        }
+    };
 
     private GestureDetector tapGestureDetector;
 
@@ -338,6 +363,7 @@ public class MainActivity extends AppCompatActivity {
         cbFocusLine = findViewById(R.id.cbFocusLine);
         cbVoiceFollow = findViewById(R.id.cbVoiceFollow);
         cbBtMic = findViewById(R.id.cbBtMic);
+        editorVerticalScrubber = findViewById(R.id.editorVerticalScrubber);
         tvRemoteSignalBadge = findViewById(R.id.tvRemoteSignalBadge);
 
         viewFocusLine = findViewById(R.id.viewFocusLine);
@@ -412,6 +438,8 @@ public class MainActivity extends AppCompatActivity {
         showFocusLine = sp.getBoolean(KEY_FOCUS_LINE, true);
         isAlignLeft = sp.getBoolean(KEY_ALIGN_LEFT, false);
         isVoiceFollow = sp.getBoolean(KEY_VOICE_FOLLOW, false);
+        isCountdownEnabled = sp.getBoolean(KEY_COUNTDOWN, true);
+        useBluetoothMic = sp.getBoolean(KEY_BT_MIC, false);
 
         seekSpeed.setProgress(currentSpeed);
         tvSpeedValue.setText(currentSpeed + " px/s");
@@ -420,10 +448,7 @@ public class MainActivity extends AppCompatActivity {
         seekFontSize.setProgress(currentFontSize);
         tvFontSizeValue.setText(currentFontSize + " sp");
 
-        cbMirror.setChecked(isMirror);
-        cbFocusLine.setChecked(showFocusLine);
-        cbVoiceFollow.setChecked(isVoiceFollow);
-        cbBtMic.setChecked(useBluetoothMic);
+        syncEditorCheckboxesFromState();
 
         drafts.clear();
         String json = sp.getString(KEY_DRAFTS_JSON, "");
@@ -474,7 +499,34 @@ public class MainActivity extends AppCompatActivity {
                 .putBoolean(KEY_FOCUS_LINE, showFocusLine)
                 .putBoolean(KEY_ALIGN_LEFT, isAlignLeft)
                 .putBoolean(KEY_VOICE_FOLLOW, isVoiceFollow)
+                .putBoolean(KEY_COUNTDOWN, isCountdownEnabled)
+                .putBoolean(KEY_BT_MIC, useBluetoothMic)
                 .apply();
+    }
+
+    private void syncEditorCheckboxesFromState() {
+        if (cbMirror != null) cbMirror.setChecked(isMirror);
+        if (cbFocusLine != null) cbFocusLine.setChecked(showFocusLine);
+        if (cbVoiceFollow != null) cbVoiceFollow.setChecked(isVoiceFollow);
+        if (cbCountdown != null) cbCountdown.setChecked(isCountdownEnabled);
+        if (cbBtMic != null) cbBtMic.setChecked(useBluetoothMic);
+    }
+
+    private void syncEditorScrubberState() {
+        if (editorVerticalScrubber == null || etScript == null) return;
+        if (etScript.getLayout() == null) {
+            editorVerticalScrubber.setScrollEnabled(false);
+            return;
+        }
+        int contentH = etScript.getLayout().getHeight();
+        int visibleH = etScript.getHeight() - etScript.getTotalPaddingTop() - etScript.getTotalPaddingBottom();
+        int maxScroll = Math.max(0, contentH - visibleH);
+        boolean canScroll = maxScroll > 4;
+        editorVerticalScrubber.setScrollEnabled(canScroll);
+        if (canScroll && !isDraggingEditorSeek) {
+            float ratio = Math.max(0f, Math.min(1f, etScript.getScrollY() / (float) maxScroll));
+            editorVerticalScrubber.setProgress(ratio);
+        }
     }
 
     // =========================================================================
@@ -798,42 +850,20 @@ public class MainActivity extends AppCompatActivity {
         mediaSession.setCallback(new MediaSessionCompat.Callback() {
             @Override
             public void onPlay() {
-                boolean debounced = isDebounced();
-                PrompterLogger.logEvent(MainActivity.this, "MediaSession.onPlay() debounced=" + debounced + " active=" + isPrompterActive + " playing=" + isPlaying);
-                if (debounced) return;
-                runOnUiThread(() -> {
-                    if (isPrompterActive) {
-                        togglePrompterPlayPause("TWS耳机");
-                    } else {
-                        tvRemoteSignalBadge.setText("🟢 收到耳机播放指令 (开启提词后生效)");
-                    }
-                });
+                PrompterLogger.logEvent(MainActivity.this, "MediaSession.onPlay() active=" + isPrompterActive + " playing=" + isPlaying);
+                runOnUiThread(() -> handleEarbudPlayPauseTap("onPlay"));
             }
 
             @Override
             public void onPause() {
-                boolean debounced = isDebounced();
-                PrompterLogger.logEvent(MainActivity.this, "MediaSession.onPause() debounced=" + debounced + " active=" + isPrompterActive + " playing=" + isPlaying);
-                if (debounced) return;
-                runOnUiThread(() -> {
-                    if (isPrompterActive) {
-                        togglePrompterPlayPause("TWS耳机");
-                    } else {
-                        tvRemoteSignalBadge.setText("🟢 收到耳机暂停指令 (开启提词后生效)");
-                    }
-                });
+                PrompterLogger.logEvent(MainActivity.this, "MediaSession.onPause() active=" + isPrompterActive + " playing=" + isPlaying);
+                runOnUiThread(() -> handleEarbudPlayPauseTap("onPause"));
             }
 
             @Override
             public void onStop() {
-                boolean debounced = isDebounced();
-                PrompterLogger.logEvent(MainActivity.this, "MediaSession.onStop() debounced=" + debounced + " active=" + isPrompterActive);
-                if (debounced) return;
-                runOnUiThread(() -> {
-                    if (isPrompterActive) {
-                        togglePrompterPlayPause("TWS耳机");
-                    }
-                });
+                PrompterLogger.logEvent(MainActivity.this, "MediaSession.onStop() active=" + isPrompterActive);
+                runOnUiThread(() -> handleEarbudPlayPauseTap("onStop"));
             }
 
             @Override
@@ -861,15 +891,7 @@ public class MainActivity extends AppCompatActivity {
                             || keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
                             || keyCode == KeyEvent.KEYCODE_MEDIA_PLAY
                             || keyCode == KeyEvent.KEYCODE_MEDIA_PAUSE) {
-                        if (!isDebounced()) {
-                            runOnUiThread(() -> {
-                                if (isPrompterActive) {
-                                    togglePrompterPlayPause("TWS耳机");
-                                } else {
-                                    tvRemoteSignalBadge.setText("🟢 收到TWS耳机按键信号");
-                                }
-                            });
-                        }
+                        runOnUiThread(() -> handleEarbudPlayPauseTap("MediaButton"));
                         return true;
                     } else if (keyCode == KeyEvent.KEYCODE_MEDIA_NEXT) {
                         onSkipToNext();
@@ -883,6 +905,10 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
+        try {
+            mediaSession.setMediaButtonReceiver(MediaButtonReceiver.buildMediaButtonPendingIntent(
+                    this, PlaybackStateCompat.ACTION_PLAY_PAUSE));
+        } catch (Exception ignored) {}
         mediaSession.setActive(false);
         tvRemoteSignalBadge.setText("🟢 蓝牙耳机按键与音量监听已就绪");
         tvRemoteSignalBadge.setTextColor(Color.parseColor("#34D399"));
@@ -890,11 +916,69 @@ public class MainActivity extends AppCompatActivity {
 
     private boolean isDebounced() {
         long now = System.currentTimeMillis();
-        if (now - lastMediaKeyTime < 350) {
+        if (now - lastMediaKeyTime < 70) {
             return true;
         }
         lastMediaKeyTime = now;
         return false;
+    }
+
+    private void handleEarbudPlayPauseTap(String src) {
+        if (isDebounced()) return;
+        long now = System.currentTimeMillis();
+        if (pendingEarbudClickTime != 0 && (now - pendingEarbudClickTime) <= 420) {
+            hudHandler.removeCallbacks(pendingEarbudSingleClickRunnable);
+            pendingEarbudClickTime = 0;
+            PrompterLogger.logEvent(this, "检测到蓝牙耳机双击 (" + src + ") -> 往回滚动半屏");
+            if (isPrompterActive) {
+                scrollBackHalfScreen("TWS耳机双击");
+            } else {
+                tvRemoteSignalBadge.setText("🟢 收到耳机双击指令 (开启提词后往回滚半屏)");
+            }
+        } else {
+            pendingEarbudClickTime = now;
+            hudHandler.removeCallbacks(pendingEarbudSingleClickRunnable);
+            hudHandler.postDelayed(pendingEarbudSingleClickRunnable, 360);
+        }
+    }
+
+    private void scrollBackHalfScreen(String source) {
+        if (prompterCanvasView == null) return;
+        prompterCanvasView.scrollBackHalfScreen();
+        if (isVoiceFollow) {
+            hudHandler.postDelayed(this::syncHighlightedIndexToTopVisibleLine, 260);
+        }
+        PrompterLogger.logEvent(this, "往回滚动半屏 (" + source + ")");
+        showHud("⏪ 往回滚动半屏 (" + source + ")");
+    }
+
+    private void reclaimMediaSession(String reason, boolean alsoRequestAudioFocus) {
+        if (!isPrompterActive || mediaSession == null) return;
+        long now = SystemClock.uptimeMillis();
+        if (mediaSession.isActive() && (now - lastMediaSessionReclaimMs) < 350) {
+            return;
+        }
+        lastMediaSessionReclaimMs = now;
+        if (alsoRequestAudioFocus) {
+            requestExclusiveAudioFocus();
+        }
+        try {
+            mediaSession.setMediaButtonReceiver(MediaButtonReceiver.buildMediaButtonPendingIntent(
+                    this, PlaybackStateCompat.ACTION_PLAY_PAUSE));
+        } catch (Exception ignored) {}
+        if (mediaSession.isActive()) {
+            mediaSession.setActive(false);
+        }
+        mediaSession.setActive(true);
+        hudHandler.removeCallbacks(settlePausedStateRunnable);
+        if (isPlaying) {
+            updatePlaybackState(PlaybackStateCompat.STATE_PLAYING);
+        } else {
+            // 先短暂置为 STATE_PLAYING 让 Android/ColorOS 将硬件媒体按键路由从抖音/QQ音乐夺回，再落回 STATE_PAUSED
+            updatePlaybackState(PlaybackStateCompat.STATE_PLAYING);
+            hudHandler.postDelayed(settlePausedStateRunnable, 120);
+        }
+        PrompterLogger.logEvent(this, "重夺MediaSession控制权(" + reason + ") playing=" + isPlaying + " active=" + mediaSession.isActive());
     }
 
     private void requestExclusiveAudioFocus() {
@@ -920,7 +1004,13 @@ public class MainActivity extends AppCompatActivity {
                             }
                             if (isPrompterActive) {
                                 PrompterLogger.logEvent(MainActivity.this, "AudioFocus变化: " + fcName);
-                                if (focusChange == AudioManager.AUDIOFOCUS_LOSS || focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+                                if (focusChange == AudioManager.AUDIOFOCUS_GAIN) {
+                                    hudHandler.postDelayed(() -> {
+                                        if (isPrompterActive && hasWindowFocus()) {
+                                            reclaimMediaSession("AudioFocus恢复GAIN", false);
+                                        }
+                                    }, 150);
+                                } else if (focusChange == AudioManager.AUDIOFOCUS_LOSS || focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
                                     logBluetoothDiagnostics("焦点丢失快照");
                                 }
                             }
@@ -1049,6 +1139,10 @@ public class MainActivity extends AppCompatActivity {
                 int prev = intent.getIntExtra(BluetoothProfile.EXTRA_PREVIOUS_STATE, -1);
                 if (isPrompterActive) {
                     PrompterLogger.logEvent(MainActivity.this, "蓝牙连接状态变化: " + action + " " + prev + "->" + state);
+                    if (state == BluetoothProfile.STATE_CONNECTED && hasWindowFocus()) {
+                        hudHandler.removeCallbacks(delayedReclaimRunnable);
+                        hudHandler.postDelayed(delayedReclaimRunnable, 350);
+                    }
                 }
                 return;
             }
@@ -1062,6 +1156,10 @@ public class MainActivity extends AppCompatActivity {
                 int scoState = intent.getIntExtra(AudioManager.EXTRA_SCO_AUDIO_STATE, -1);
                 if (isPrompterActive) {
                     PrompterLogger.logEvent(MainActivity.this, "蓝牙SCO状态变化: state=" + scoState);
+                    if (scoState == AudioManager.SCO_AUDIO_STATE_DISCONNECTED && hasWindowFocus()) {
+                        hudHandler.removeCallbacks(delayedReclaimRunnable);
+                        hudHandler.postDelayed(delayedReclaimRunnable, 350);
+                    }
                 }
                 return;
             }
@@ -1109,10 +1207,11 @@ public class MainActivity extends AppCompatActivity {
                     || keyCode == KeyEvent.KEYCODE_MEDIA_PAUSE
                     || keyCode == KeyEvent.KEYCODE_SPACE) {
                 if (event.getAction() == KeyEvent.ACTION_DOWN) {
-                    boolean debounced = isDebounced();
-                    PrompterLogger.logEvent(this, "dispatchKeyEvent按键: " + KeyEvent.keyCodeToString(keyCode) + " debounced=" + debounced);
-                    if (!debounced) {
-                        togglePrompterPlayPause("TWS耳机/按键");
+                    PrompterLogger.logEvent(this, "dispatchKeyEvent按键: " + KeyEvent.keyCodeToString(keyCode));
+                    if (keyCode == KeyEvent.KEYCODE_SPACE) {
+                        if (!isDebounced()) togglePrompterPlayPause("空格键");
+                    } else {
+                        handleEarbudPlayPauseTap("dispatchKey");
                     }
                 }
                 return true;
@@ -1167,10 +1266,15 @@ public class MainActivity extends AppCompatActivity {
                     scheduleAutoSave();
                 }
             }
-            @Override public void afterTextChanged(Editable s) {}
+            @Override public void afterTextChanged(Editable s) {
+                if (etScript != null) {
+                    etScript.post(MainActivity.this::syncEditorScrubberState);
+                }
+            }
         };
         etDraftTitle.addTextChangedListener(draftWatcher);
         etScript.addTextChangedListener(draftWatcher);
+        etScript.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> syncEditorScrubberState());
 
         findViewById(R.id.btnLoadSample).setOnClickListener(v -> {
             etScript.setText(DEFAULT_SAMPLE);
@@ -1217,6 +1321,37 @@ public class MainActivity extends AppCompatActivity {
             isVoiceFollow = isChecked;
             saveSettings();
         });
+
+        cbBtMic.setOnCheckedChangeListener((btn, isChecked) -> {
+            useBluetoothMic = isChecked;
+            saveSettings();
+        });
+
+        if (editorVerticalScrubber != null) {
+            editorVerticalScrubber.setOnScrubListener(new EditorVerticalScrubberView.OnScrubListener() {
+                @Override
+                public void onScrub(float progress01, boolean fromUser) {
+                    if (fromUser && etScript != null && etScript.getLayout() != null) {
+                        int contentH = etScript.getLayout().getHeight();
+                        int visibleH = etScript.getHeight() - etScript.getTotalPaddingTop() - etScript.getTotalPaddingBottom();
+                        int maxScroll = Math.max(0, contentH - visibleH);
+                        etScript.scrollTo(0, Math.round(progress01 * maxScroll));
+                    }
+                }
+                @Override
+                public void onScrubStateChanged(boolean dragging) {
+                    isDraggingEditorSeek = dragging;
+                }
+            });
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && etScript != null) {
+            etScript.setOnScrollChangeListener((v, scrollX, scrollY, oldScrollX, oldScrollY) -> {
+                if (!isDraggingEditorSeek) {
+                    syncEditorScrubberState();
+                }
+            });
+        }
 
         findViewById(R.id.btnLaunchPrompter).setOnClickListener(v -> openPrompter());
         findViewById(R.id.btnLaunchFloating).setOnClickListener(v -> launchFloatingPrompter());
@@ -1498,6 +1633,8 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void exitPrompter() {
+        hudHandler.removeCallbacks(settlePausedStateRunnable);
+        hudHandler.removeCallbacks(delayedReclaimRunnable);
         pausePrompter("退出提词");
         hudHandler.removeCallbacks(memoryWatchdogRunnable);
         if (voiceFollower != null) voiceFollower.release();
@@ -1523,6 +1660,7 @@ public class MainActivity extends AppCompatActivity {
         if (layoutLineSpacingPanel != null) layoutLineSpacingPanel.setVisibility(View.GONE);
         layoutPrompter.setVisibility(View.GONE);
         layoutEditor.setVisibility(View.VISIBLE);
+        syncEditorCheckboxesFromState();
 
         // 恢复进入提词前的屏幕亮度设置
         WindowManager.LayoutParams lp = getWindow().getAttributes();
@@ -1593,6 +1731,7 @@ public class MainActivity extends AppCompatActivity {
             if (voiceFollower != null) voiceFollower.stopListening();
             saveSettings();
         }
+        hudHandler.removeCallbacks(settlePausedStateRunnable);
         isPlaying = true;
         requestExclusiveAudioFocus();
         if (mediaSession != null) {
@@ -2039,9 +2178,19 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onPause() {
         super.onPause();
+        hudHandler.removeCallbacks(settlePausedStateRunnable);
+        hudHandler.removeCallbacks(delayedReclaimRunnable);
         if (isPrompterActive) {
             pausePrompter("切入后台");
+            if (mediaSession != null) {
+                updatePlaybackState(PlaybackStateCompat.STATE_NONE);
+                mediaSession.setActive(false);
             }
+            if (audioManager != null && audioFocusRequest != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                audioManager.abandonAudioFocusRequest(audioFocusRequest);
+            }
+            PrompterLogger.logEvent(this, "切入后台: 已释放MediaSession与AudioFocus");
+        }
     }
 
     @Override
@@ -2054,7 +2203,6 @@ public class MainActivity extends AppCompatActivity {
                 mediaSession.setActive(false);
             }
         } else {
-            requestExclusiveAudioFocus();
             setRequestedOrientation(isLandscape
                     ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                     : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
@@ -2062,10 +2210,22 @@ public class MainActivity extends AppCompatActivity {
                     View.SYSTEM_UI_FLAG_FULLSCREEN
                             | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                             | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
-            if (mediaSession != null) {
-                mediaSession.setActive(true);
-                updatePlaybackState(isPlaying ? PlaybackStateCompat.STATE_PLAYING : PlaybackStateCompat.STATE_PAUSED);
+            if (audioManager != null) {
+                try {
+                    audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, midVolume, 0);
+                } catch (Exception ignored) {}
             }
+            reclaimMediaSession("onResume回到前台", true);
+            hudHandler.removeCallbacks(delayedReclaimRunnable);
+            hudHandler.postDelayed(delayedReclaimRunnable, 600);
+        }
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && isPrompterActive) {
+            reclaimMediaSession("窗口重获焦点", true);
         }
     }
 

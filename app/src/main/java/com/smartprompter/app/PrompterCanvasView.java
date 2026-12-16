@@ -201,6 +201,39 @@ public class PrompterCanvasView extends View {
         invalidate();
     }
 
+    public void scrollBackHalfScreen() {
+        if (lines.isEmpty() || getHeight() <= 0) return;
+        if (!scroller.isFinished()) scroller.abortAnimation();
+        float halfScreen = getHeight() * 0.5f;
+        float targetY = Math.max(0f, scrollY - halfScreen);
+        int startY = Math.round(scrollY);
+        int dy = Math.round(targetY - startY);
+        if (Math.abs(dy) < 2) {
+            scrollY = targetY;
+            notifyProgress();
+            invalidate();
+            return;
+        }
+        scroller.startScroll(0, startY, 0, dy, 280);
+        postInvalidateOnAnimation();
+    }
+
+    public void scrollBackLines(int lineCount) {
+        if (lines.isEmpty() || lineHeightPx <= 0) return;
+        if (!scroller.isFinished()) scroller.abortAnimation();
+        float targetY = Math.max(0f, scrollY - lineCount * lineHeightPx);
+        int startY = Math.round(scrollY);
+        int dy = Math.round(targetY - startY);
+        if (Math.abs(dy) < 2) {
+            scrollY = targetY;
+            notifyProgress();
+            invalidate();
+            return;
+        }
+        scroller.startScroll(0, startY, 0, dy, 240);
+        postInvalidateOnAnimation();
+    }
+
     public void smoothScrollToCharOffset(int offset) {
         if (lines.isEmpty()) return;
         int lineIdx = findLineForOffset(offset);

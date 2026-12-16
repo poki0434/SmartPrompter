@@ -179,7 +179,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="🎧 耳机：单击=启停 · 滑音量=调速(±10) | 屏幕：轻点=启停 · 上下滑=调位置"
+                android:text="🎧 耳机：单击=启停 · 双击=回滚半屏 · 滑音量=调速(±10) | 屏幕：轻点=启停"
                 android:textColor="#94A3B8"
                 android:textSize="11sp" />
 
@@ -237,18 +237,32 @@
                     android:textSize="11sp" />
             </LinearLayout>
 
-            <EditText
-                android:id="@+id/etScript"
+            <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:background="@null"
-                android:gravity="top|start"
-                android:hint="在此输入或粘贴提词内容..."
-                android:textColor="#F8FAFC"
-                android:textColorHint="#64748B"
-                android:textSize="15sp"
-                android:inputType="textMultiLine"
-                android:scrollbars="vertical" />
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:orientation="horizontal">
+
+                <EditText
+                    android:id="@+id/etScript"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@null"
+                    android:gravity="top|start"
+                    android:hint="在此输入或粘贴提词内容..."
+                    android:textColor="#F8FAFC"
+                    android:textColorHint="#64748B"
+                    android:textSize="15sp"
+                    android:inputType="textMultiLine"
+                    android:scrollbars="none" />
+
+                <com.smartprompter.app.EditorVerticalScrubberView
+                    android:id="@+id/editorVerticalScrubber"
+                    android:layout_width="24dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginStart="4dp" />
+            </LinearLayout>
         </LinearLayout>
 
         <!-- 底部参数滑块 -->
@@ -331,6 +345,7 @@
                     android:id="@+id/cbMirror"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:minHeight="40dp"
                     android:layout_columnWeight="1"
                     android:text="镜像"
                     android:textColor="#CBD5E1"
@@ -340,6 +355,7 @@
                     android:id="@+id/cbFocusLine"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:minHeight="40dp"
                     android:layout_columnWeight="1"
                     android:text="参考线"
                     android:checked="true"
@@ -350,6 +366,7 @@
                     android:id="@+id/cbVoiceFollow"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:minHeight="40dp"
                     android:layout_columnWeight="1"
                     android:text="AI跟读"
                     android:textColor="#38BDF8"
@@ -359,7 +376,9 @@
                     android:id="@+id/cbCountdown"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:minHeight="40dp"
                     android:layout_columnWeight="1"
+                    android:checked="true"
                     android:text="倒计时"
                     android:textColor="#CBD5E1"
                     android:textSize="12sp" />
@@ -368,6 +387,7 @@
                     android:id="@+id/cbBtMic"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:minHeight="40dp"
                     android:layout_columnWeight="1"
                     android:text="蓝牙收音"
                     android:textColor="#CBD5E1"
@@ -447,6 +467,7 @@
 
         <TextView
             android:id="@+id/tvChapterBubble"
+            android:alpha="0.5"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="top|center_horizontal"
@@ -463,6 +484,7 @@
 
         <TextView
             android:id="@+id/tvPrompterHud"
+            android:alpha="0.5"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="top|center_horizontal"

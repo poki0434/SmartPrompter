@@ -5,9 +5,6 @@ on:
     branches: [ "main", "master" ]
   workflow_dispatch:
 
-permissions:
-  contents: write
-
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -27,11 +24,12 @@ jobs:
             cd SmartPrompter_Android
           fi
           mkdir -p app/libs app/src/main/assets
-          curl -fsSL "https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.12.23/sherpa-onnx-1.12.23.aar" -o app/libs/sherpa-onnx.aar
-          curl -fsSL "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-zh-14M-2023-02-23.tar.bz2" -o model.tar.bz2
+          AAR_URL=$(curl -s https://api.github.com/repos/k2-fsa/sherpa-onnx/releases/latest | grep -oE 'https://[^"]+sherpa-onnx-[0-9.]+\.aar' | head -n 1)
+          echo "Downloading AAR: $AAR_URL"
+          curl -L "$AAR_URL" -o app/libs/sherpa-onnx.aar
+          curl -L "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-zh-14M-2023-02-23.tar.bz2" -o model.tar.bz2
           tar xjf model.tar.bz2 -C app/src/main/assets/
           rm -f model.tar.bz2
-          ls -lh app/libs/sherpa-onnx.aar
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v3
@@ -45,17 +43,6 @@ jobs:
             cd SmartPrompter_Android
           fi
           gradle assembleDebug --stacktrace
-
-      - name: Publish APK to Releases
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          APK_FILE=$(find . -name "app-debug.apk" | head -n 1)
-          cp "$APK_FILE" "SmartPrompter-v${{ github.run_number }}.apk"
-          gh release create "v1.0.${{ github.run_number }}" "SmartPrompter-v${{ github.run_number }}.apk" \
-            --title "智能提词器 v1.0.${{ github.run_number }}" \
-            --notes "自动编译生成，直接点击下方 .apk 文件即可下载安装。" \
-            --latest
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
