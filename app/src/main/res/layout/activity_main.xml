@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/rootContainer"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="#0F172A">
@@ -71,32 +72,66 @@
             android:textSize="12sp"
             android:paddingBottom="8dp" />
 
-        <EditText
-            android:id="@+id/etSearchDrafts"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="40dp"
             android:layout_marginBottom="10dp"
             android:background="#1E293B"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
             android:paddingStart="12dp"
-            android:paddingEnd="12dp"
-            android:hint="🔍 搜索草稿标题或内容..."
-            android:singleLine="true"
-            android:textColor="#F8FAFC"
-            android:textColorHint="#64748B"
-            android:textSize="13sp" />
+            android:paddingEnd="4dp">
 
-        <ScrollView
+            <EditText
+                android:id="@+id/etSearchDrafts"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="@null"
+                android:hint="🔍 搜索草稿标题或内容..."
+                android:singleLine="true"
+                android:textColor="#F8FAFC"
+                android:textColorHint="#64748B"
+                android:textSize="13sp" />
+
+            <Button
+                android:id="@+id/btnClearSearch"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:minWidth="0dp"
+                android:padding="0dp"
+                android:text="✕"
+                android:textColor="#94A3B8"
+                android:textSize="13sp"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="1"
-            android:scrollbars="none">
+            android:layout_weight="1">
 
-            <LinearLayout
-                android:id="@+id/draftListContainer"
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rvDraftList"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:clipToPadding="false"
+                android:paddingBottom="12dp"
+                android:scrollbars="none" />
+
+            <TextView
+                android:id="@+id/tvDraftEmptyState"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical" />
-        </ScrollView>
+                android:layout_gravity="center"
+                android:gravity="center"
+                android:padding="24dp"
+                android:text="没有匹配的提词文稿\n可尝试更换关键词或点击「+ 新建」"
+                android:textColor="#64748B"
+                android:textSize="13sp"
+                android:visibility="gone" />
+        </FrameLayout>
     </LinearLayout>
 
     <!-- 2. 二级界面：编辑与参数设置 (layoutEditor) -->
@@ -120,6 +155,9 @@
                 style="?android:attr/borderlessButtonStyle"
                 android:layout_width="wrap_content"
                 android:layout_height="38dp"
+                android:minWidth="0dp"
+                android:paddingStart="4dp"
+                android:paddingEnd="8dp"
                 android:text="← 草稿"
                 android:textColor="#CBD5E1"
                 android:textSize="14sp" />
@@ -128,10 +166,10 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="编辑提词文稿"
+                android:text="编辑文稿"
                 android:gravity="center"
                 android:textColor="#FFFFFF"
-                android:textSize="16sp"
+                android:textSize="15sp"
                 android:textStyle="bold" />
 
             <Button
@@ -139,16 +177,24 @@
                 android:layout_width="wrap_content"
                 android:layout_height="38dp"
                 android:layout_marginEnd="6dp"
+                android:minWidth="0dp"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
                 android:text="悬浮窗"
                 android:textColor="#FFFFFF"
+                android:textSize="12sp"
                 android:backgroundTint="#0EA5E9" />
 
             <Button
                 android:id="@+id/btnLaunchPrompter"
                 android:layout_width="wrap_content"
                 android:layout_height="38dp"
+                android:minWidth="0dp"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
                 android:text="开启提词 ▶"
                 android:textColor="#FFFFFF"
+                android:textSize="12sp"
                 android:backgroundTint="#4F46E5" />
         </LinearLayout>
 
@@ -158,39 +204,50 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="#1E293B"
-            android:padding="12dp"
-            android:layout_marginBottom="10dp"
+            android:padding="10dp"
+            android:layout_marginBottom="8dp"
             android:hint="输入草稿标题（如：文档1）..."
             android:singleLine="true"
             android:textColor="#FFFFFF"
             android:textColorHint="#64748B"
-            android:textSize="16sp"
+            android:textSize="15sp"
             android:textStyle="bold" />
 
-        <!-- 蓝牙状态卡片 -->
+        <!-- 紧凑蓝牙状态与手势说明条 -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
             android:background="#1E293B"
-            android:padding="10dp"
-            android:layout_marginBottom="10dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="🎧 耳机：单击=启停 · 双击=回滚半屏 · 滑音量=调速(±10) | 屏幕：轻点=启停"
-                android:textColor="#94A3B8"
-                android:textSize="11sp" />
+            android:paddingStart="10dp"
+            android:paddingEnd="4dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
+            android:layout_marginBottom="8dp">
 
             <TextView
                 android:id="@+id/tvRemoteSignalBadge"
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
                 android:text="🟢 蓝牙耳机监听已就绪"
                 android:textColor="#34D399"
-                android:textSize="11sp"
-                android:layout_marginTop="4dp" />
+                android:textSize="11sp" />
+
+            <Button
+                android:id="@+id/btnShowShortcutHelp"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="28dp"
+                android:minWidth="0dp"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:text="❔ 操作说明"
+                android:textColor="#38BDF8"
+                android:textSize="11sp" />
         </LinearLayout>
 
         <!-- 台词内容输入 -->
@@ -200,7 +257,7 @@
             android:layout_weight="1"
             android:orientation="vertical"
             android:background="#1E293B"
-            android:padding="12dp">
+            android:padding="10dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -214,16 +271,59 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
                     android:text="0 字 · 约 0 秒"
                     android:textColor="#94A3B8"
-                    android:textSize="12sp" />
+                    android:textSize="11sp" />
+
+                <Button
+                    android:id="@+id/btnUndoMdClean"
+                    style="?android:attr/borderlessButtonStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="30dp"
+                    android:minWidth="0dp"
+                    android:paddingStart="6dp"
+                    android:paddingEnd="6dp"
+                    android:text="撤销转换"
+                    android:textColor="#FACC15"
+                    android:textSize="11sp"
+                    android:visibility="gone" />
+
+                <Button
+                    android:id="@+id/btnInsertHighlight"
+                    style="?android:attr/borderlessButtonStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="30dp"
+                    android:minWidth="0dp"
+                    android:paddingStart="6dp"
+                    android:paddingEnd="6dp"
+                    android:text="**重点**"
+                    android:textAllCaps="false"
+                    android:textColor="#22D3EE"
+                    android:textSize="11sp" />
+
+                <Button
+                    android:id="@+id/btnInsertChapter"
+                    style="?android:attr/borderlessButtonStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="30dp"
+                    android:minWidth="0dp"
+                    android:paddingStart="6dp"
+                    android:paddingEnd="6dp"
+                    android:text="# 章节"
+                    android:textColor="#38BDF8"
+                    android:textSize="11sp" />
 
                 <Button
                     android:id="@+id/btnLoadSample"
                     style="?android:attr/borderlessButtonStyle"
                     android:layout_width="wrap_content"
-                    android:layout_height="32dp"
-                    android:text="载入示例"
+                    android:layout_height="30dp"
+                    android:minWidth="0dp"
+                    android:paddingStart="6dp"
+                    android:paddingEnd="6dp"
+                    android:text="示例"
                     android:textColor="#818CF8"
                     android:textSize="11sp" />
 
@@ -231,7 +331,10 @@
                     android:id="@+id/btnClearScript"
                     style="?android:attr/borderlessButtonStyle"
                     android:layout_width="wrap_content"
-                    android:layout_height="32dp"
+                    android:layout_height="30dp"
+                    android:minWidth="0dp"
+                    android:paddingStart="6dp"
+                    android:paddingEnd="4dp"
                     android:text="清空"
                     android:textColor="#F43F5E"
                     android:textSize="11sp" />
@@ -250,7 +353,7 @@
                     android:layout_weight="1"
                     android:background="@null"
                     android:gravity="top|start"
-                    android:hint="在此输入或粘贴提词内容..."
+                    android:hint="在此输入或粘贴提词内容（支持 # 章节 与 **重点词**）..."
                     android:textColor="#F8FAFC"
                     android:textColorHint="#64748B"
                     android:textSize="15sp"
@@ -265,12 +368,49 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- 底部参数滑块 -->
+        <!-- 底部参数折叠条 -->
         <LinearLayout
+            android:id="@+id/layoutEditorParamsHeader"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="#1E293B"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="12dp"
+            android:paddingTop="9dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="9dp">
+
+            <TextView
+                android:id="@+id/tvEditorParamsSummary"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="⚙ 提词参数 · 45 px/s · 48sp · 倒计时开"
+                android:textColor="#E2E8F0"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/tvEditorParamsArrow"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="▾ 展开"
+                android:textColor="#818CF8"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <!-- 底部参数滑块（可折叠） -->
+        <LinearLayout
+            android:id="@+id/layoutEditorParamsBody"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="#172033"
             android:orientation="vertical"
-            android:paddingTop="10dp">
+            android:padding="10dp"
+            android:visibility="gone">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -279,7 +419,7 @@
                 android:orientation="horizontal">
 
                 <TextView
-                    android:layout_width="80dp"
+                    android:layout_width="76dp"
                     android:layout_height="wrap_content"
                     android:text="滚动速度:"
                     android:textColor="#E2E8F0"
@@ -311,7 +451,7 @@
                 android:layout_marginTop="4dp">
 
                 <TextView
-                    android:layout_width="80dp"
+                    android:layout_width="76dp"
                     android:layout_height="wrap_content"
                     android:text="字体大小:"
                     android:textColor="#E2E8F0"
@@ -339,13 +479,13 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:columnCount="2"
-                android:layout_marginTop="2dp">
+                android:layout_marginTop="4dp">
 
                 <CheckBox
                     android:id="@+id/cbMirror"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:minHeight="40dp"
+                    android:minHeight="38dp"
                     android:layout_columnWeight="1"
                     android:text="镜像"
                     android:textColor="#CBD5E1"
@@ -355,7 +495,7 @@
                     android:id="@+id/cbFocusLine"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:minHeight="40dp"
+                    android:minHeight="38dp"
                     android:layout_columnWeight="1"
                     android:text="参考线"
                     android:checked="true"
@@ -366,7 +506,7 @@
                     android:id="@+id/cbVoiceFollow"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:minHeight="40dp"
+                    android:minHeight="38dp"
                     android:layout_columnWeight="1"
                     android:text="AI跟读"
                     android:textColor="#38BDF8"
@@ -376,7 +516,7 @@
                     android:id="@+id/cbCountdown"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:minHeight="40dp"
+                    android:minHeight="38dp"
                     android:layout_columnWeight="1"
                     android:checked="true"
                     android:text="倒计时"
@@ -387,9 +527,20 @@
                     android:id="@+id/cbBtMic"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:minHeight="40dp"
+                    android:minHeight="38dp"
                     android:layout_columnWeight="1"
                     android:text="蓝牙收音"
+                    android:textColor="#CBD5E1"
+                    android:textSize="12sp" />
+
+                <CheckBox
+                    android:id="@+id/cbLandscapePref"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:minHeight="38dp"
+                    android:layout_columnWeight="1"
+                    android:checked="true"
+                    android:text="横屏提词"
                     android:textColor="#CBD5E1"
                     android:textSize="12sp" />
             </GridLayout>
@@ -407,14 +558,17 @@
         <com.smartprompter.app.PrompterCanvasView
             android:id="@+id/prompterCanvasView"
             android:layout_width="match_parent"
-            android:layout_height="match_parent" />
+            android:layout_height="match_parent"
+            android:background="#000000" />
 
         <View
             android:id="@+id/viewFocusLine"
             android:layout_width="match_parent"
             android:layout_height="2dp"
-            android:background="#EF4444"
-            android:layout_marginTop="200dp" />
+            android:background="#59EF4444"
+            android:clickable="false"
+            android:focusable="false"
+            android:layout_marginTop="160dp" />
 
         <TextView
             android:id="@+id/tvCountdownOverlay"
@@ -422,10 +576,14 @@
             android:focusable="true"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="#D9000000"
+            android:background="#26000000"
             android:gravity="center"
+            android:shadowColor="#66000000"
+            android:shadowDx="0"
+            android:shadowDy="2"
+            android:shadowRadius="8"
             android:text="3"
-            android:textColor="#38BDF8"
+            android:textColor="#8038BDF8"
             android:textSize="96sp"
             android:textStyle="bold"
             android:visibility="gone" />
@@ -435,8 +593,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="top"
-            android:alpha="0.58"
-            android:background="#4D000000"
+            android:alpha="0.76"
+            android:background="#99000000"
             android:orientation="horizontal"
             android:gravity="center_vertical"
             android:paddingStart="12dp"
@@ -460,95 +618,237 @@
                 android:layout_width="42dp"
                 android:layout_height="wrap_content"
                 android:gravity="end"
+                android:importantForAccessibility="no"
                 android:text="0%"
-                android:textColor="#94A3B8"
+                android:textColor="#CC94A3B8"
                 android:textSize="11sp" />
         </LinearLayout>
 
+        <LinearLayout
+            android:id="@+id/layoutAiStatusPill"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|start"
+            android:layout_marginTop="38dp"
+            android:layout_marginStart="12dp"
+            android:background="@drawable/bg_translucent_pill"
+            android:alpha="0.78"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:paddingTop="5dp"
+            android:paddingBottom="5dp"
+            android:visibility="gone">
+
+            <View
+                android:id="@+id/viewAiMicDot"
+                android:layout_width="8dp"
+                android:layout_height="8dp"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_ai_status_dot" />
+
+            <TextView
+                android:id="@+id/tvAiStatusText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxWidth="210dp"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:text="AI 聆听中"
+                android:textColor="#D9E2E8F0"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <!-- 独立右上角退出按钮，远离底部高频控制栏防止误触 -->
+        <ImageButton
+            android:id="@+id/btnPrompterExit"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_gravity="top|end"
+            android:layout_marginTop="38dp"
+            android:layout_marginEnd="12dp"
+            android:alpha="0.80"
+            android:background="@drawable/bg_translucent_pill"
+            android:padding="7dp"
+            android:scaleType="centerInside"
+            android:src="@android:drawable/ic_menu_close_clear_cancel"
+            android:contentDescription="退出提词" />
+
         <TextView
             android:id="@+id/tvChapterBubble"
-            android:alpha="0.5"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="top|center_horizontal"
-            android:layout_marginTop="42dp"
-            android:background="#DD0F172A"
-            android:paddingStart="14dp"
-            android:paddingEnd="14dp"
-            android:paddingTop="6dp"
-            android:paddingBottom="6dp"
-            android:textColor="#38BDF8"
-            android:textSize="13sp"
-            android:textStyle="bold"
+            android:layout_marginTop="34dp"
+            android:background="@drawable/bg_subtle_hud_pill"
+            android:alpha="0.52"
+            android:clickable="false"
+            android:focusable="false"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:paddingTop="3dp"
+            android:paddingBottom="3dp"
+            android:textColor="#CC38BDF8"
+            android:textSize="12sp"
             android:visibility="gone" />
 
         <TextView
             android:id="@+id/tvPrompterHud"
-            android:alpha="0.5"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="top|center_horizontal"
-            android:layout_marginTop="32dp"
-            android:background="#CC1E293B"
+            android:layout_marginTop="34dp"
+            android:background="@drawable/bg_subtle_hud_pill"
+            android:alpha="0.48"
+            android:clickable="false"
+            android:focusable="false"
             android:paddingStart="10dp"
-            android:paddingTop="6dp"
+            android:paddingTop="3dp"
             android:paddingEnd="10dp"
-            android:paddingBottom="8dp"
-            android:textColor="#818CF8"
-            android:textSize="14sp"
-            android:textStyle="bold"
+            android:paddingBottom="3dp"
+            android:textColor="#DCE0E7FF"
+            android:textSize="11sp"
             android:visibility="gone" />
 
+        <!-- 样式与设置抽屉（由底部“样式”按钮展开/收起） -->
         <LinearLayout
             android:id="@+id/layoutLineSpacingPanel"
-            android:layout_width="260dp"
+            android:layout_width="316dp"
             android:layout_height="wrap_content"
             android:layout_gravity="bottom|center_horizontal"
-            android:layout_marginBottom="72dp"
-            android:background="#E60F172A"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
-            android:paddingTop="8dp"
-            android:paddingBottom="8dp"
+            android:layout_marginBottom="78dp"
+            android:background="@drawable/bg_translucent_bar"
+            android:alpha="0.82"
+            android:orientation="vertical"
+            android:padding="12dp"
             android:visibility="gone">
 
-            <TextView
-                android:layout_width="wrap_content"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="行距"
-                android:textColor="#CBD5E1"
-                android:textSize="12sp" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
-            <SeekBar
-                android:id="@+id/seekLineSpacing"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:max="100"
-                android:progress="15" />
+                <TextView
+                    android:layout_width="38dp"
+                    android:layout_height="wrap_content"
+                    android:text="行距"
+                    android:textColor="#CBD5E1"
+                    android:textSize="12sp" />
 
-            <TextView
-                android:id="@+id/tvLineSpacingVal"
-                android:layout_width="42dp"
+                <SeekBar
+                    android:id="@+id/seekLineSpacing"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:max="100"
+                    android:progress="15" />
+
+                <TextView
+                    android:id="@+id/tvLineSpacingVal"
+                    android:layout_width="42dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="end"
+                    android:text="1.15x"
+                    android:textColor="#38BDF8"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:gravity="end"
-                android:text="1.15x"
-                android:textColor="#38BDF8"
-                android:textSize="12sp"
-                android:textStyle="bold" />
+                android:layout_marginTop="8dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="38dp"
+                    android:layout_height="wrap_content"
+                    android:text="边距"
+                    android:textColor="#CBD5E1"
+                    android:textSize="12sp" />
+
+                <SeekBar
+                    android:id="@+id/seekHorizMargin"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:max="30"
+                    android:progress="0" />
+
+                <TextView
+                    android:id="@+id/tvHorizMarginVal"
+                    android:layout_width="42dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="end"
+                    android:text="0%"
+                    android:textColor="#38BDF8"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="38dp"
+                    android:layout_height="wrap_content"
+                    android:text="字号"
+                    android:textColor="#CBD5E1"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/btnPrompterFontMinus"
+                    style="?android:attr/borderlessButtonStyle"
+                    android:layout_width="44dp"
+                    android:layout_height="34dp"
+                    android:minWidth="0dp"
+                    android:padding="0dp"
+                    android:text="A-"
+                    android:textColor="#E2E8F0"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/tvPrompterFontSizeVal"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:text="48 sp"
+                    android:textColor="#38BDF8"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/btnPrompterFontPlus"
+                    style="?android:attr/borderlessButtonStyle"
+                    android:layout_width="44dp"
+                    android:layout_height="34dp"
+                    android:minWidth="0dp"
+                    android:padding="0dp"
+                    android:text="A+"
+                    android:textColor="#E2E8F0"
+                    android:textSize="13sp" />
+            </LinearLayout>
         </LinearLayout>
 
+        <!-- 底部高频控制栏（展开所有功能键，样式抽屉仅保留行距/边距/字号） -->
         <HorizontalScrollView
             android:id="@+id/layoutFloatingBar"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="bottom|center_horizontal"
-            android:layout_marginStart="6dp"
-            android:layout_marginEnd="6dp"
-            android:layout_marginBottom="28dp"
-            android:background="#E61E293B"
+            android:layout_marginStart="8dp"
+            android:layout_marginEnd="8dp"
+            android:layout_marginBottom="26dp"
+            android:background="@drawable/bg_translucent_bar"
+            android:alpha="0.80"
             android:scrollbars="none">
 
             <LinearLayout
@@ -562,31 +862,23 @@
                 android:orientation="horizontal"
                 android:gravity="center_vertical">
 
-                <ImageButton
-                    android:id="@+id/btnPrompterExit"
-                    android:layout_width="28dp"
-                    android:layout_height="34dp"
-                    android:padding="5dp"
-                    android:scaleType="centerInside"
-                    android:background="?android:attr/selectableItemBackgroundBorderless"
-                    android:src="@android:drawable/ic_menu_close_clear_cancel"
-                    android:contentDescription="退出" />
-
-                <ImageButton
-                    android:id="@+id/btnPrompterRestart"
-                    android:layout_width="28dp"
-                    android:layout_height="34dp"
-                    android:padding="5dp"
-                    android:scaleType="centerInside"
-                    android:background="?android:attr/selectableItemBackgroundBorderless"
-                    android:src="@android:drawable/ic_menu_revert"
-                    android:contentDescription="重开" />
+                <Button
+                    android:id="@+id/btnPrompterBackHalf"
+                    style="?android:attr/borderlessButtonStyle"
+                    android:layout_width="36dp"
+                    android:layout_height="40dp"
+                    android:minWidth="0dp"
+                    android:padding="0dp"
+                    android:text="⏪"
+                    android:textColor="#CBD5E1"
+                    android:textSize="15sp"
+                    android:contentDescription="回退半屏" />
 
                 <ImageButton
                     android:id="@+id/btnPrompterPlayPause"
-                    android:layout_width="34dp"
-                    android:layout_height="34dp"
-                    android:padding="3dp"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:padding="5dp"
                     android:scaleType="centerInside"
                     android:background="?android:attr/selectableItemBackgroundBorderless"
                     android:src="@android:drawable/ic_media_pause"
@@ -595,63 +887,41 @@
                 <Button
                     android:id="@+id/btnPrompterSpeedMinus"
                     style="?android:attr/borderlessButtonStyle"
-                    android:layout_width="26dp"
-                    android:layout_height="34dp"
+                    android:layout_width="32dp"
+                    android:layout_height="40dp"
                     android:minWidth="0dp"
                     android:padding="0dp"
                     android:text="-"
                     android:textColor="#FFFFFF"
-                    android:textSize="16sp" />
+                    android:textSize="18sp" />
 
                 <TextView
                     android:id="@+id/tvPrompterSpeedIndicator"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:minWidth="22dp"
+                    android:minWidth="24dp"
                     android:gravity="center"
                     android:text="45"
                     android:textColor="#818CF8"
-                    android:textSize="12sp"
+                    android:textSize="13sp"
                     android:textStyle="bold" />
 
                 <Button
                     android:id="@+id/btnPrompterSpeedPlus"
                     style="?android:attr/borderlessButtonStyle"
-                    android:layout_width="26dp"
-                    android:layout_height="34dp"
+                    android:layout_width="32dp"
+                    android:layout_height="40dp"
                     android:minWidth="0dp"
                     android:padding="0dp"
                     android:text="+"
                     android:textColor="#FFFFFF"
-                    android:textSize="16sp" />
-
-                <Button
-                    android:id="@+id/btnPrompterFontMinus"
-                    style="?android:attr/borderlessButtonStyle"
-                    android:layout_width="28dp"
-                    android:layout_height="34dp"
-                    android:minWidth="0dp"
-                    android:padding="0dp"
-                    android:text="A-"
-                    android:textColor="#E2E8F0"
-                    android:textSize="11sp" />
-
-                <Button
-                    android:id="@+id/btnPrompterFontPlus"
-                    style="?android:attr/borderlessButtonStyle"
-                    android:layout_width="28dp"
-                    android:layout_height="34dp"
-                    android:minWidth="0dp"
-                    android:padding="0dp"
-                    android:text="A+"
-                    android:textColor="#E2E8F0"
-                    android:textSize="11sp" />
+                    android:textSize="18sp" />
 
                 <ImageButton
                     android:id="@+id/btnPrompterMirror"
-                    android:layout_width="28dp"
-                    android:layout_height="34dp"
-                    android:padding="5dp"
+                    android:layout_width="36dp"
+                    android:layout_height="40dp"
+                    android:padding="6dp"
                     android:scaleType="centerInside"
                     android:background="?android:attr/selectableItemBackgroundBorderless"
                     android:src="@drawable/ic_mirror"
@@ -659,9 +929,9 @@
 
                 <ImageButton
                     android:id="@+id/btnPrompterAlign"
-                    android:layout_width="28dp"
-                    android:layout_height="34dp"
-                    android:padding="5dp"
+                    android:layout_width="36dp"
+                    android:layout_height="40dp"
+                    android:padding="6dp"
                     android:scaleType="centerInside"
                     android:background="?android:attr/selectableItemBackgroundBorderless"
                     android:src="@drawable/ic_align_center"
@@ -670,47 +940,57 @@
                 <Button
                     android:id="@+id/btnPrompterAi"
                     style="?android:attr/borderlessButtonStyle"
-                    android:layout_width="28dp"
-                    android:layout_height="34dp"
+                    android:layout_width="36dp"
+                    android:layout_height="40dp"
                     android:minWidth="0dp"
                     android:padding="0dp"
                     android:text="Ai"
                     android:textAllCaps="false"
                     android:textColor="#CBD5E1"
-                    android:textSize="12sp"
+                    android:textSize="14sp"
                     android:textStyle="bold" />
 
                 <ImageButton
                     android:id="@+id/btnPrompterMic"
-                    android:layout_width="28dp"
-                    android:layout_height="34dp"
-                    android:padding="5dp"
+                    android:layout_width="36dp"
+                    android:layout_height="40dp"
+                    android:padding="6dp"
                     android:scaleType="centerInside"
                     android:background="?android:attr/selectableItemBackgroundBorderless"
                     android:src="@drawable/ic_mic_phone"
                     android:contentDescription="切换收音麦克风" />
 
-                <Button
-                    android:id="@+id/btnPrompterLineSpacing"
-                    style="?android:attr/borderlessButtonStyle"
-                    android:layout_width="34dp"
-                    android:layout_height="34dp"
-                    android:minWidth="0dp"
-                    android:padding="0dp"
-                    android:text="行距"
-                    android:textAllCaps="false"
-                    android:textColor="#CBD5E1"
-                    android:textSize="11sp" />
-
                 <ImageButton
                     android:id="@+id/btnPrompterOrientation"
-                    android:layout_width="28dp"
-                    android:layout_height="34dp"
-                    android:padding="5dp"
+                    android:layout_width="36dp"
+                    android:layout_height="40dp"
+                    android:padding="6dp"
                     android:scaleType="centerInside"
                     android:background="?android:attr/selectableItemBackgroundBorderless"
                     android:src="@drawable/ic_orientation"
                     android:contentDescription="横竖屏" />
+
+                <ImageButton
+                    android:id="@+id/btnPrompterRestart"
+                    android:layout_width="36dp"
+                    android:layout_height="40dp"
+                    android:padding="6dp"
+                    android:scaleType="centerInside"
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:src="@android:drawable/ic_menu_revert"
+                    android:contentDescription="重开" />
+
+                <Button
+                    android:id="@+id/btnPrompterLineSpacing"
+                    style="?android:attr/borderlessButtonStyle"
+                    android:layout_width="48dp"
+                    android:layout_height="40dp"
+                    android:minWidth="0dp"
+                    android:padding="0dp"
+                    android:text="⚙ 样式"
+                    android:textAllCaps="false"
+                    android:textColor="#CBD5E1"
+                    android:textSize="12sp" />
             </LinearLayout>
         </HorizontalScrollView>
     </FrameLayout>

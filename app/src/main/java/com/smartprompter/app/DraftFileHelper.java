@@ -41,7 +41,7 @@ public class DraftFileHelper {
     public static boolean hasMarkdownSyntax(String text) {
         if (text == null || text.isEmpty()) return false;
         return java.util.regex.Pattern.compile(
-                "(?m)(^\\s{0,3}#{1,6}\\s+|__[^_\\n]+__|^\\s{0,3}>\\s|^\\s{0,3}[-*+]\\s|\\[[^\\]]+\\]\\([^)]+\\))"
+                "(?m)(!\\[[^\\]]*\\]\\([^)]*\\)|\\[[^\\]]+\\]\\([^)]+\\)|^\\s{0,3}>\\s|^\\s{0,3}([-*+]|\\d+\\.)\\s+|^\\s*([-*_]){3,}\\s*$|__[^_\\n]+__|(?<!\\*)\\*(?!\\*)([^*\\n]+)(?<!\\*)\\*(?!\\*)|`[^`\\n]+`)"
         ).matcher(text).find();
     }
 
@@ -67,7 +67,7 @@ public class DraftFileHelper {
     }
 
     public static String readTextFromUri(ContentResolver cr, Uri uri, String fileName) throws Exception {
-        String lower = fileName != null ? fileName.toLowerCase() : "";
+        String lower = fileName != null ? fileName.toLowerCase(java.util.Locale.ROOT) : "";
         try (InputStream is = cr.openInputStream(uri)) {
             if (is == null) throw new Exception("无法打开文件");
             if (lower.endsWith(".docx")) {
@@ -81,6 +81,9 @@ public class DraftFileHelper {
                     sb.append(line);
                 }
                 String raw = sb.toString();
+                if (raw.startsWith("\uFEFF")) {
+                    raw = raw.substring(1);
+                }
                 if (lower.endsWith(".md") || hasMarkdownSyntax(raw)) {
                     return parseMarkdownToPrompter(raw);
                 }
@@ -110,6 +113,7 @@ public class DraftFileHelper {
 
         StringBuilder result = new StringBuilder();
         XmlPullParser parser = Xml.newPullParser();
+        parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true);
         parser.setInput(new ByteArrayInputStream(docXmlBytes), "UTF-8");
         int eventType = parser.getEventType();
         StringBuilder para = new StringBuilder();
@@ -120,8 +124,10 @@ public class DraftFileHelper {
                     para.setLength(0);
                 } else if ("t".equals(tag)) {
                     para.append(parser.nextText());
-                } else if ("br".equals(tag)) {
+                } else if ("br".equals(tag) || "cr".equals(tag)) {
                     para.append("\n");
+                } else if ("tab".equals(tag)) {
+                    para.append("\t");
                 }
             } else if (eventType == XmlPullParser.END_TAG && "p".equals(tag)) {
                 if (result.length() > 0) result.append("\n");

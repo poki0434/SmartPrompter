@@ -6,40 +6,39 @@
     android:orientation="vertical"
     android:background="#8C0F172A">
 
-    <!-- 顶部拖动手柄 + 透明度 + 锁定 + 关闭 -->
+    <!-- 顶部全宽拖动手柄 + 透明度开关 + 锁定 + 关闭 -->
     <LinearLayout
         android:id="@+id/floatDragHandle"
         android:layout_width="match_parent"
         android:layout_height="34dp"
-        android:background="#66000000"
+        android:background="#4D000000"
         android:orientation="horizontal"
         android:gravity="center_vertical"
         android:paddingStart="8dp"
-        android:paddingEnd="6dp">
+        android:paddingEnd="4dp">
 
         <TextView
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:text="⋮⋮ 悬浮提词"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="⋮⋮ 拖动悬浮窗"
             android:textColor="#E2E8F0"
             android:textSize="11sp"
             android:textStyle="bold" />
 
-        <TextView
+        <Button
+            android:id="@+id/btnFloatOpacityToggle"
+            style="?android:attr/borderlessButtonStyle"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_height="26dp"
+            android:minWidth="0dp"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp"
             android:text="透"
-            android:textColor="#94A3B8"
-            android:textSize="10sp"
-            android:layout_marginStart="8dp" />
-
-        <SeekBar
-            android:id="@+id/floatOpacitySeek"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:max="90"
-            android:progress="55" />
+            android:textColor="#CBD5E1"
+            android:textSize="11sp" />
 
         <Button
             android:id="@+id/btnFloatLock"
@@ -65,6 +64,44 @@
             android:textSize="12sp" />
     </LinearLayout>
 
+    <!-- 可折叠背景透明度调节条 -->
+    <LinearLayout
+        android:id="@+id/layoutFloatOpacityBar"
+        android:layout_width="match_parent"
+        android:layout_height="30dp"
+        android:background="#660F172A"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="透明"
+            android:textColor="#94A3B8"
+            android:textSize="10sp" />
+
+        <SeekBar
+            android:id="@+id/floatOpacitySeek"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:max="90"
+            android:progress="55" />
+
+        <TextView
+            android:id="@+id/tvFloatOpacityVal"
+            android:layout_width="34dp"
+            android:layout_height="wrap_content"
+            android:gravity="end"
+            android:text="55%"
+            android:textColor="#38BDF8"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
     <!-- 中间提词文本滚动区 -->
     <FrameLayout
         android:id="@+id/floatTextArea"
@@ -76,7 +113,7 @@
             android:layout_width="match_parent"
             android:layout_height="1dp"
             android:layout_marginTop="52dp"
-            android:background="#B3EF4444" />
+            android:background="#59EF4444" />
 
         <ScrollView
             android:id="@+id/floatScrollContainer"
@@ -110,13 +147,68 @@
                     android:textStyle="bold" />
             </LinearLayout>
         </ScrollView>
+
+        <LinearLayout
+            android:id="@+id/layoutFloatAiBadge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|start"
+            android:layout_marginStart="6dp"
+            android:layout_marginTop="6dp"
+            android:alpha="0.72"
+            android:background="@drawable/bg_translucent_pill"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="8dp"
+            android:paddingTop="3dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="3dp"
+            android:visibility="gone">
+
+            <View
+                android:id="@+id/viewFloatAiDot"
+                android:layout_width="7dp"
+                android:layout_height="7dp"
+                android:layout_marginEnd="5dp"
+                android:background="@drawable/bg_ai_status_dot" />
+
+            <TextView
+                android:id="@+id/tvFloatAiStatus"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxWidth="180dp"
+                android:maxLines="1"
+                android:text="AI 聆听中"
+                android:textColor="#D9E2E8F0"
+                android:textSize="10sp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tvFloatHud"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|center_horizontal"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_subtle_hud_pill"
+            android:alpha="0.48"
+            android:clickable="false"
+            android:focusable="false"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:paddingTop="3dp"
+            android:paddingBottom="3dp"
+            android:textColor="#DCE0E7FF"
+            android:textSize="11sp"
+            android:visibility="gone" />
     </FrameLayout>
 
     <!-- 底部控制条 + 右下角缩放手柄 -->
     <LinearLayout
+        android:id="@+id/floatBottomBar"
         android:layout_width="match_parent"
         android:layout_height="34dp"
-        android:background="#73000000"
+        android:background="#4D000000"
         android:orientation="horizontal"
         android:gravity="center_vertical"
         android:paddingStart="4dp"
@@ -146,14 +238,26 @@
                     android:textSize="13sp" />
 
                 <Button
+                    android:id="@+id/btnFloatBackHalf"
+                    style="?android:attr/borderlessButtonStyle"
+                    android:layout_width="28dp"
+                    android:layout_height="30dp"
+                    android:minWidth="0dp"
+                    android:padding="0dp"
+                    android:text="⏪"
+                    android:textColor="#E2E8F0"
+                    android:textSize="12sp"
+                    android:contentDescription="回退半屏" />
+
+                <Button
                     android:id="@+id/btnFloatPlay"
                     style="?android:attr/borderlessButtonStyle"
                     android:layout_width="30dp"
                     android:layout_height="30dp"
                     android:minWidth="0dp"
                     android:padding="0dp"
-                    android:text="⏸"
-                    android:textColor="#818CF8"
+                    android:text="▶"
+                    android:textColor="#CBD5E1"
                     android:textSize="13sp" />
 
                 <Button
@@ -172,7 +276,7 @@
                     android:layout_width="22dp"
                     android:layout_height="wrap_content"
                     android:gravity="center"
-                    android:text="35"
+                    android:text="30"
                     android:textColor="#818CF8"
                     android:textSize="11sp"
                     android:textStyle="bold" />
@@ -242,6 +346,16 @@
                     android:textColor="#CBD5E1"
                     android:textSize="11sp"
                     android:textStyle="bold" />
+
+                <ImageButton
+                    android:id="@+id/btnFloatMic"
+                    android:layout_width="28dp"
+                    android:layout_height="30dp"
+                    android:padding="5dp"
+                    android:scaleType="centerInside"
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:src="@drawable/ic_mic_phone"
+                    android:contentDescription="切换麦克风" />
 
                 <ImageButton
                     android:id="@+id/btnFloatOrient"

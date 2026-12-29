@@ -26,7 +26,6 @@ public class EditorVerticalScrubberView extends View {
 
     private float progress01 = 0f;
     private boolean isDragging = false;
-    private boolean scrollEnabled = true;
     private OnScrubListener listener;
 
     private final float density;
@@ -48,19 +47,6 @@ public class EditorVerticalScrubberView extends View {
 
     public void setOnScrubListener(OnScrubListener listener) {
         this.listener = listener;
-    }
-
-    public void setScrollEnabled(boolean enabled) {
-        if (this.scrollEnabled == enabled) return;
-        this.scrollEnabled = enabled;
-        if (!enabled) {
-            this.isDragging = false;
-            this.progress01 = 0f;
-            setAlpha(0.28f);
-        } else {
-            setAlpha(1.0f);
-        }
-        invalidate();
     }
 
     public void setProgress(float progress01) {
@@ -96,7 +82,6 @@ public class EditorVerticalScrubberView extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        if (!scrollEnabled) return false;
         int h = getHeight();
         if (h <= 0) return super.onTouchEvent(event);
 
