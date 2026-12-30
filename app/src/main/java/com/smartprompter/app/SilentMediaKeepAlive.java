@@ -4,7 +4,9 @@ import android.content.Context;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioManager;
+import android.content.res.AssetFileDescriptor;
 import android.media.AudioTrack;
+import android.media.MediaPlayer;
 import android.os.Build;
 
 import java.util.concurrent.ExecutorService;
@@ -38,6 +40,7 @@ public class SilentMediaKeepAlive {
     private volatile boolean released = false;
     private volatile boolean trackPlaying = false;
 
+    private MediaPlayer activeMediaPlayer = null;
     private AudioTrack activeTrack = null;
     private Thread streamThread = null;
 
@@ -188,13 +191,72 @@ public class SilentMediaKeepAlive {
             return;
         }
         synchronized (stateLock) {
-            if (activeTrack != null && trackPlaying) {
+            if ((activeMediaPlayer != null || activeTrack != null) && trackPlaying) {
                 return;
             }
         }
         releaseTrackLocked();
-        if (!startStaticLoopTrack() && shouldStayPlaying()) {
-            startStreamFallbackTrack();
+        if (!startMediaPlayerLoop() && shouldStayPlaying()) {
+            if (!startStaticLoopTrack() && shouldStayPlaying()) {
+                startStreamFallbackTrack();
+            }
+        }
+    }
+
+    private boolean startMediaPlayerLoop() {
+        Context ctx = loggerContext;
+        if (ctx == null) return false;
+        MediaPlayer mp = null;
+        AssetFileDescriptor afd = null;
+        try {
+            afd = ctx.getResources().openRawResourceFd(R.raw.silent_keepalive);
+            if (afd == null) return false;
+            mp = new MediaPlayer();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                mp.setAudioAttributes(new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build());
+            } else {
+                mp.setAudioStreamType(AudioManager.STREAM_MUSIC);
+            }
+            mp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
+            try { afd.close(); } catch (Throwable ignored) {}
+            afd = null;
+            mp.setLooping(true);
+            mp.setVolume(1.0f, 1.0f);
+            mp.prepare();
+            synchronized (stateLock) {
+                if (!desiredActive || suppressedForVoiceComm || released) {
+                    mp.release();
+                    return true;
+                }
+                activeMediaPlayer = mp;
+            }
+            mp.start();
+            boolean playing = mp.isPlaying();
+            logEvent("静音保活[MediaPlayer]: playing=" + playing + " sessionId=" + mp.getAudioSessionId());
+            if (playing) {
+                trackPlaying = true;
+                return true;
+            }
+            releaseTrackLocked();
+            return false;
+        } catch (Throwable t) {
+            logEvent("静音保活[MediaPlayer]异常(将回退AudioTrack): " + t.getMessage());
+            if (afd != null) {
+                try { afd.close(); } catch (Throwable ignored) {}
+            }
+            if (mp != null) {
+                try { mp.release(); } catch (Throwable ignored) {}
+            }
+            synchronized (stateLock) {
+                if (activeMediaPlayer == mp) {
+                    activeMediaPlayer = null;
+                }
+                trackPlaying = false;
+            }
+            return false;
         }
     }
 
@@ -343,14 +405,22 @@ public class SilentMediaKeepAlive {
 
     private void releaseTrackLocked() {
         streamGen.incrementAndGet();
+        MediaPlayer oldMp;
         AudioTrack old;
         Thread oldStream;
         synchronized (stateLock) {
+            oldMp = activeMediaPlayer;
             old = activeTrack;
             oldStream = streamThread;
+            activeMediaPlayer = null;
             activeTrack = null;
             streamThread = null;
             trackPlaying = false;
+        }
+        if (oldMp != null) {
+            try { if (oldMp.isPlaying()) oldMp.stop(); } catch (Throwable ignored) {}
+            try { oldMp.reset(); } catch (Throwable ignored) {}
+            try { oldMp.release(); } catch (Throwable ignored) {}
         }
         if (old != null) {
             try { old.pause(); } catch (Throwable ignored) {}

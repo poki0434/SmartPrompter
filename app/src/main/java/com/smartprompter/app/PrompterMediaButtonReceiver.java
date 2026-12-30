@@ -1,6 +1,7 @@
 package com.smartprompter.app;
 
 import android.Manifest;
+import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
@@ -34,12 +35,16 @@ public class PrompterMediaButtonReceiver extends BroadcastReceiver {
     private static final long VIRTUAL_DURATION_MS = 3600_000L;
     private static final long PLAYING_POSITION_MS = 10_000L;
     private static final String MEDIA_CHANNEL_ID = "prompter_media_control";
-    private static final int MEDIA_NOTIFICATION_ID = 1003;
+    static final int MEDIA_NOTIFICATION_ID = 1003;
 
     private static WeakReference<MediaSessionCompat> activeSessionRef = new WeakReference<>(null);
 
     public static synchronized void registerActiveSession(MediaSessionCompat session) {
         activeSessionRef = new WeakReference<>(session);
+    }
+
+    public static synchronized MediaSessionCompat getActiveSession() {
+        return activeSessionRef.get();
     }
 
     public static synchronized void unregisterActiveSession(MediaSessionCompat session) {
@@ -127,13 +132,11 @@ public class PrompterMediaButtonReceiver extends BroadcastReceiver {
         return PendingIntent.getBroadcast(context, requestCode, intent, flags);
     }
 
-    public static void showMediaControlNotification(Context context, MediaSessionCompat session, boolean playing, String title) {
-        if (context == null || session == null) return;
-        if (!isNotificationPermissionGranted(context)) return;
+    public static Notification buildMediaControlNotification(Context context, MediaSessionCompat session, boolean playing, String title) {
+        if (context == null || session == null) return null;
         try {
             NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
-            if (nm == null) return;
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            if (nm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 NotificationChannel ch = new NotificationChannel(
                         MEDIA_CHANNEL_ID, "提词器蓝牙遥控", NotificationManager.IMPORTANCE_LOW);
                 ch.setSound(null, null);
@@ -146,11 +149,11 @@ public class PrompterMediaButtonReceiver extends BroadcastReceiver {
             PendingIntent playPausePi = buildMediaKeyPendingIntent(context, 102, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE);
             PendingIntent nextPi = buildMediaKeyPendingIntent(context, 103, KeyEvent.KEYCODE_MEDIA_NEXT);
 
-            NotificationCompat.Builder builder = new NotificationCompat.Builder(context, MEDIA_CHANNEL_ID)
+            return new NotificationCompat.Builder(context, MEDIA_CHANNEL_ID)
                     .setSmallIcon(R.mipmap.ic_launcher)
                     .setContentTitle(safeTitle)
                     .setContentText(playing ? "正在提词 · 单击耳机暂停 / 双击回退" : "已暂停 · 单击耳机继续 / 双击回退")
-                    .setOngoing(playing)
+                    .setOngoing(true)
                     .setSilent(true)
                     .setOnlyAlertOnce(true)
                     .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -160,13 +163,38 @@ public class PrompterMediaButtonReceiver extends BroadcastReceiver {
                     .addAction(android.R.drawable.ic_media_next, "回退", nextPi)
                     .setStyle(new androidx.media.app.NotificationCompat.MediaStyle()
                             .setMediaSession(session.getSessionToken())
-                            .setShowActionsInCompactView(0, 1, 2));
-            nm.notify(MEDIA_NOTIFICATION_ID, builder.build());
+                            .setShowActionsInCompactView(0, 1, 2))
+                    .build();
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    public static void showMediaControlNotification(Context context, MediaSessionCompat session, boolean playing, String title) {
+        if (context == null || session == null) return;
+        try {
+            Intent svc = new Intent(context, PrompterMediaService.class);
+            svc.setAction(PrompterMediaService.ACTION_UPDATE);
+            svc.putExtra(PrompterMediaService.EXTRA_PLAYING, playing);
+            svc.putExtra(PrompterMediaService.EXTRA_TITLE, title);
+            ContextCompat.startForegroundService(context, svc);
+            return;
+        } catch (Throwable ignored) {}
+        if (!isNotificationPermissionGranted(context)) return;
+        try {
+            Notification n = buildMediaControlNotification(context, session, playing, title);
+            NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (n != null && nm != null) {
+                nm.notify(MEDIA_NOTIFICATION_ID, n);
+            }
         } catch (Throwable ignored) {}
     }
 
     public static void cancelMediaControlNotification(Context context) {
         if (context == null) return;
+        try {
+            context.stopService(new Intent(context, PrompterMediaService.class));
+        } catch (Throwable ignored) {}
         try {
             NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm != null) {

@@ -1929,12 +1929,12 @@ public class MainActivity extends AppCompatActivity {
                     }
                 }
                 return true;
-            } else if ((action == KeyEvent.ACTION_DOWN || action == KeyEvent.ACTION_UP)
-                    && (keyCode == 79 || (keyCode >= 85 && keyCode <= 91)
-                    || (keyCode >= 126 && keyCode <= 130)
-                    || (keyCode >= 272 && keyCode <= 275))) {
-                PrompterLogger.logEvent(this, "dispatchKeyEvent其他媒体键: "
-                        + KeyEvent.keyCodeToString(keyCode) + " action=" + action);
+            } else if (action == KeyEvent.ACTION_DOWN
+                    && keyCode != KeyEvent.KEYCODE_BACK
+                    && keyCode != KeyEvent.KEYCODE_HOME
+                    && keyCode != KeyEvent.KEYCODE_APP_SWITCH) {
+                PrompterLogger.logEvent(this, "dispatchKeyEvent其他按键: "
+                        + KeyEvent.keyCodeToString(keyCode) + " code=" + keyCode + " src=" + event.getSource());
             }
         }
         return super.dispatchKeyEvent(event);
