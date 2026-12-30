@@ -1758,7 +1758,10 @@ public class MainActivity extends AppCompatActivity {
     private void syncActiveMediaSessionState() {
         if (mediaSession == null || !isPrompterActive || !isActivityResumed) return;
         boolean activePlaying = isLogicalPrompterPlaying();
-        updatePlaybackState(activePlaying ? PlaybackStateCompat.STATE_PLAYING : PlaybackStateCompat.STATE_PAUSED);
+        // 实测 ColorOS 16 + OPPO Enco Air5 Pro 在 STATE_PLAYING 下会吞掉单击 PAUSE，
+        // 而在 MediaPlayer 静音保活(musicActive=true) + STATE_PAUSED 组合下：
+        // 单击稳定下发 KEYCODE_MEDIA_PLAY（用于切换暂停/继续），双击稳定下发 KEYCODE_MEDIA_NEXT（用于回退半屏）。
+        updatePlaybackState(PlaybackStateCompat.STATE_PAUSED);
         PrompterMediaButtonReceiver.showMediaControlNotification(this, mediaSession, activePlaying, "智能提词器");
     }
 

@@ -948,9 +948,7 @@ public class FloatingPrompterService extends Service {
 
     private void refreshFloatPlayingState() {
         if (mediaSession != null) {
-            boolean activePlaying = isAiOn ? !isAiPaused : isPlaying;
-            mediaSession.setPlaybackState(PrompterMediaButtonReceiver.buildPlaybackState(
-                    activePlaying ? PlaybackStateCompat.STATE_PLAYING : PlaybackStateCompat.STATE_PAUSED));
+            mediaSession.setPlaybackState(PrompterMediaButtonReceiver.buildPlaybackState(PlaybackStateCompat.STATE_PAUSED));
         }
     }
 
